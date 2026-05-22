@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Структурно-логічна схема ОПП — Інтерактивна</title>
+<script src="https://unpkg.com/vis-network@9.1.6/standalone/umd/vis-network.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; }
+  #header {
+    background: linear-gradient(135deg, #2C3E50, #34495E);
+    color: white; padding: 18px 30px; text-align: center;
+  }
+  #header h1 { font-size: 22px; margin-bottom: 4px; }
+  #header p { font-size: 13px; opacity: 0.85; }
+  #main { display: flex; height: calc(100vh - 80px); }
+  #network { flex: 1; background: white; }
+  #sidebar {
+    width: 320px; background: white; border-left: 2px solid #ddd;
+    padding: 15px; overflow-y: auto; font-size: 13px;
+  }
+  #sidebar h3 { color: #2C3E50; margin-bottom: 10px; font-size: 15px; }
+  .legend-item {
+    display: flex; align-items: center; margin: 6px 0; font-size: 13px;
+  }
+  .legend-color {
+    width: 20px; height: 20px; border-radius: 4px; margin-right: 8px;
+    border: 1px solid #999; flex-shrink: 0;
+  }
+  #info-panel {
+    margin-top: 18px; padding: 12px; background: #f8f9fa;
+    border-radius: 8px; border: 1px solid #e0e0e0; min-height: 120px;
+  }
+  #info-panel h4 { color: #2C3E50; margin-bottom: 8px; }
+  #info-panel .dep-item { margin: 3px 0; padding: 3px 0; border-bottom: 1px solid #eee; }
+  .sem-label {
+    display: inline-block; background: #34495E; color: white;
+    padding: 2px 8px; border-radius: 10px; font-size: 11px; margin: 2px;
+  }
+  #controls {
+    padding: 10px 15px; background: #f8f9fa; border-bottom: 1px solid #ddd;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+  .btn {
+    padding: 6px 14px; border: 1px solid #ccc; border-radius: 5px;
+    background: white; cursor: pointer; font-size: 12px; transition: 0.2s;
+  }
+  .btn:hover { background: #e0e0e0; }
+  .btn.active { background: #2C3E50; color: white; border-color: #2C3E50; }
+  select { padding: 6px 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="header">
+  <h1>2.2. СТРУКТУРНО-ЛОГІЧНА СХЕМА ОСВІТНЬО-ПРОФЕСІЙНОЇ ПРОГРАМИ</h1>
+  <p>«Фінанси, банківська справа та страхування» — Чернівецький індустріальний фаховий коледж</p>
+</div>
+<div id="controls">
+  <button class="btn" onclick="fitAll()">📐 Показати все</button>
+  <button class="btn" onclick="resetHighlight()">🔄 Скинути виділення</button>
+  <select id="semFilter" onchange="filterBySemester()">
+    <option value="all">Усі семестри</option>
+    <option value="1">1 (3) семестр</option>
+    <option value="2">2 (4) семестр</option>
+    <option value="3">3 (5) семестр</option>
+    <option value="4">4 (6) семестр</option>
+  </select>
+  <select id="typeFilter" onchange="filterByType()">
+    <option value="all">Усі типи</option>
+    <option value="general">Загальна підготовка</option>
+    <option value="professional">Професійна підготовка</option>
+    <option value="practice">Практична підготовка</option>
+    <option value="elective">Вибіркові компоненти</option>
+    <option value="assessment">Підсумкові форми контролю</option>
+  </select>
+  <span style="font-size:12px; color:#666;">💡 Натисніть на дисципліну щоб побачити її зв'язки</span>
+</div>
+<div id="main">
+  <div id="network"></div>
+  <div id="sidebar">
+    <h3>📋 Легенда</h3>
+    <div class="legend-item"><div class="legend-color" style="background:#5B9BD5"></div>Загальна підготовка</div>
+    <div class="legend-item"><div class="legend-color" style="background:#F4B942"></div>Професійна підготовка</div>
+    <div class="legend-item"><div class="legend-color" style="background:#70AD47"></div>Практична підготовка</div>
+    <div class="legend-item"><div class="legend-color" style="background:#5ECFB1"></div>Вибіркові компоненти</div>
+    <div class="legend-item"><div class="legend-color" style="background:#E05555"></div>Підсумкові форми контролю</div>
+    
+    <h3 style="margin-top:15px;">📊 Семестри</h3>
+    <span class="sem-label">1 (3) — 7 дисциплін</span>
+    <span class="sem-label">2 (4) — 6 дисциплін</span>
+    <span class="sem-label">3 (5) — 10 дисциплін</span>
+    <span class="sem-label">4 (6) — 9 дисциплін</span>
+    
+    <div id="info-panel">
+      <h4>ℹ️ Інформація</h4>
+      <p style="color:#666;">Натисніть на дисципліну для перегляду деталей та зв'язків.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const nodesData = [{"id": "ОК 1", "label": "ОК 1\\nІсторія української державності", "x": -600, "y": -350, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 1: Історія української державності</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 2", "label": "ОК 2\\nОснови філософських знань (філософія та релігієзнавство)", "x": -600, "y": -250, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 2: Основи філософських знань (філософія та релігієзнавство)</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 8: Психологія і етика ділового спілкування<br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 3", "label": "ОК 3\\nОснови правознавства", "x": -200, "y": -300, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 3: Основи правознавства</b><br>Семестр: 2 (4)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 19: Податкова система<br>→ ОК 15: Страхування<br>", "sem": 2, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 4", "label": "ОК 4\\nІноземна мова (за професійним спрямуванням)", "x": -600, "y": -150, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 4: Іноземна мова (за професійним спрямуванням)</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 5: Українська мова (за професійним спрямуванням)<br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 5", "label": "ОК 5\\nУкраїнська мова (за професійним спрямуванням)", "x": 200, "y": -500, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 5: Українська мова (за професійним спрямуванням)</b><br>Семестр: 3 (5)<br>Тип: Загальна підготовка<br><br><b>Потребує:</b><br>← ОК 4: Іноземна мова (за професійним спрямуванням)<br>", "sem": 3, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 6", "label": "ОК 6\\nФізичне виховання", "x": -200, "y": -200, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 6: Фізичне виховання</b><br>Семестр: 2 (4)<br>Тип: Загальна підготовка<br><br>", "sem": 2, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 7", "label": "ОК 7\\nІнформатика і комп'ютерна техніка та робоче місце фахівця", "x": -600, "y": -50, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 7: Інформатика і комп'ютерна техніка та робоче місце фахівця</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 26: Комп'ютерний практикум<br>→ ОК 20: Бухгалтерський облік<br>→ ОК 22: Інформаційні системи і технології в ФКУ<br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 8", "label": "ОК 8\\nПсихологія і етика ділового спілкування", "x": 200, "y": -400, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 8: Психологія і етика ділового спілкування</b><br>Семестр: 3 (5)<br>Тип: Загальна підготовка<br><br><b>Потребує:</b><br>← ОК 2: Основи філософських знань (філософія та релігієзнавство)<br>", "sem": 3, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 9", "label": "ОК 9\\nСоціально-екологічна безпека життєдіяльності та охорона праці", "x": -600, "y": 50, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 9: Соціально-екологічна безпека життєдіяльності та охорона праці</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 11: Основи менеджменту та підприємництва<br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 10", "label": "ОК 10\\nВища математика", "x": -600, "y": 150, "color": {"background": "#5B9BD5", "border": "#3A7BBD", "highlight": {"background": "#3A7BBD", "border": "#3A7BBD"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 10: Вища математика</b><br>Семестр: 1 (3)<br>Тип: Загальна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 21: Статистика<br>", "sem": 1, "dtype": "general", "fixed": {"x": true}}, {"id": "ОК 11", "label": "ОК 11\\nОснови менеджменту та підприємництва", "x": 200, "y": -300, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 11: Основи менеджменту та підприємництва</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 9: Соціально-екологічна безпека життєдіяльності та охорона праці<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 12", "label": "ОК 12\\nФінанси", "x": 200, "y": -200, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 12: Фінанси</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 13: Бюджетна та казначейська система<br>→ ОК 18: Банківські операції<br>→ ОК 15: Страхування<br>→ ОК 19: Податкова система<br>→ ОК 23: Фондовий ринок та біржова діяльність<br>→ КР_Ф: Курсова робота «Фінанси»<br>→ ОК 25: Навчальна практика (з фінансів)<br>→ ОК 28: Виробнича практика<br>→ ВБ: Вибіркові освітні компоненти (3 блоки)<br><b>Потребує:</b><br>← ОК 17: Політична економія<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 13", "label": "ОК 13\\nБюджетна та казначейська система", "x": 600, "y": -450, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 13: Бюджетна та казначейська система</b><br>Семестр: 4 (6)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 12: Фінанси<br>", "sem": 4, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 14", "label": "ОК 14\\nЕкономічний та фінансовий аналіз", "x": 600, "y": -350, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 14: Економічний та фінансовий аналіз</b><br>Семестр: 4 (6)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 20: Бухгалтерський облік<br>← ОК 21: Статистика<br>", "sem": 4, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 15", "label": "ОК 15\\nСтрахування", "x": 200, "y": -100, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 15: Страхування</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 3: Основи правознавства<br>← ОК 12: Фінанси<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 16", "label": "ОК 16\\nАудит", "x": 600, "y": -250, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 16: Аудит</b><br>Семестр: 4 (6)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 20: Бухгалтерський облік<br>", "sem": 4, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 17", "label": "ОК 17\\nПолітична економія", "x": -600, "y": 250, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 17: Політична економія</b><br>Семестр: 1 (3)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 12: Фінанси<br>→ ОК 20: Бухгалтерський облік<br>→ ОК 21: Статистика<br>→ ОК 25: Навчальна практика (з фінансів)<br>", "sem": 1, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 18", "label": "ОК 18\\nБанківські операції", "x": 200, "y": 0, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 18: Банківські операції</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 24: Бухгалтерський облік у банківських установах<br>→ ОК 22: Інформаційні системи і технології в ФКУ<br>→ КР_Б: Курсова робота «Банківські операції»<br>→ ОК 27: Навчальна практика (з банківських операцій)<br>→ ОК 28: Виробнича практика<br><b>Потребує:</b><br>← ОК 12: Фінанси<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 19", "label": "ОК 19\\nПодаткова система", "x": 200, "y": 100, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 19: Податкова система</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 3: Основи правознавства<br>← ОК 12: Фінанси<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 20", "label": "ОК 20\\nБухгалтерський облік", "x": -200, "y": -100, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 20: Бухгалтерський облік</b><br>Семестр: 2 (4)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 24: Бухгалтерський облік у банківських установах<br>→ ОК 14: Економічний та фінансовий аналіз<br>→ ОК 16: Аудит<br><b>Потребує:</b><br>← ОК 17: Політична економія<br>← ОК 7: Інформатика і комп'ютерна техніка та робоче місце фахівця<br>", "sem": 2, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 21", "label": "ОК 21\\nСтатистика", "x": -200, "y": 0, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 21: Статистика</b><br>Семестр: 2 (4)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 14: Економічний та фінансовий аналіз<br><b>Потребує:</b><br>← ОК 17: Політична економія<br>← ОК 10: Вища математика<br>", "sem": 2, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 22", "label": "ОК 22\\nІнформаційні системи і технології в ФКУ", "x": 600, "y": -150, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 22: Інформаційні системи і технології в ФКУ</b><br>Семестр: 4 (6)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 18: Банківські операції<br>← ОК 7: Інформатика і комп'ютерна техніка та робоче місце фахівця<br>", "sem": 4, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 23", "label": "ОК 23\\nФондовий ринок та біржова діяльність", "x": 200, "y": 200, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 23: Фондовий ринок та біржова діяльність</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Потребує:</b><br>← ОК 12: Фінанси<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 24", "label": "ОК 24\\nБухгалтерський облік у банківських установах", "x": 200, "y": 300, "color": {"background": "#F4B942", "border": "#D4A020", "highlight": {"background": "#D4A020", "border": "#D4A020"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 24: Бухгалтерський облік у банківських установах</b><br>Семестр: 3 (5)<br>Тип: Професійна підготовка<br><br><b>Є передумовою для:</b><br>→ ОК 27: Навчальна практика (з банківських операцій)<br><b>Потребує:</b><br>← ОК 20: Бухгалтерський облік<br>← ОК 18: Банківські операції<br>", "sem": 3, "dtype": "professional", "fixed": {"x": true}}, {"id": "ОК 25", "label": "ОК 25\\nНавчальна практика (з фінансів)", "x": -200, "y": 100, "color": {"background": "#70AD47", "border": "#4E8B2F", "highlight": {"background": "#4E8B2F", "border": "#4E8B2F"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 25: Навчальна практика (з фінансів)</b><br>Семестр: 2 (4)<br>Тип: Практична підготовка<br><br><b>Потребує:</b><br>← ОК 12: Фінанси<br>← ОК 17: Політична економія<br>", "sem": 2, "dtype": "practice", "fixed": {"x": true}}, {"id": "ОК 26", "label": "ОК 26\\nКомп'ютерний практикум", "x": -200, "y": 200, "color": {"background": "#70AD47", "border": "#4E8B2F", "highlight": {"background": "#4E8B2F", "border": "#4E8B2F"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 26: Комп'ютерний практикум</b><br>Семестр: 2 (4)<br>Тип: Практична підготовка<br><br><b>Потребує:</b><br>← ОК 7: Інформатика і комп'ютерна техніка та робоче місце фахівця<br>", "sem": 2, "dtype": "practice", "fixed": {"x": true}}, {"id": "ОК 27", "label": "ОК 27\\nНавчальна практика (з банківських операцій)", "x": 600, "y": -50, "color": {"background": "#70AD47", "border": "#4E8B2F", "highlight": {"background": "#4E8B2F", "border": "#4E8B2F"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 27: Навчальна практика (з банківських операцій)</b><br>Семестр: 4 (6)<br>Тип: Практична підготовка<br><br><b>Потребує:</b><br>← ОК 18: Банківські операції<br>← ОК 24: Бухгалтерський облік у банківських установах<br>", "sem": 4, "dtype": "practice", "fixed": {"x": true}}, {"id": "ОК 28", "label": "ОК 28\\nВиробнича практика", "x": 600, "y": 50, "color": {"background": "#70AD47", "border": "#4E8B2F", "highlight": {"background": "#4E8B2F", "border": "#4E8B2F"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ОК 28: Виробнича практика</b><br>Семестр: 4 (6)<br>Тип: Практична підготовка<br><br><b>Є передумовою для:</b><br>→ КІ: Кваліфікаційний іспит<br><b>Потребує:</b><br>← ОК 12: Фінанси<br>← ОК 18: Банківські операції<br>", "sem": 4, "dtype": "practice", "fixed": {"x": true}}, {"id": "ВБ", "label": "ВБ\\nВибіркові освітні компоненти (3 блоки)", "x": 600, "y": 150, "color": {"background": "#5ECFB1", "border": "#3AAF91", "highlight": {"background": "#3AAF91", "border": "#3AAF91"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>ВБ: Вибіркові освітні компоненти (3 блоки)</b><br>Семестр: 4 (6)<br>Тип: Вибіркові компоненти<br><br><b>Потребує:</b><br>← ОК 12: Фінанси<br>", "sem": 4, "dtype": "elective", "fixed": {"x": true}}, {"id": "КР_Ф", "label": "КР_Ф\\nКурсова робота «Фінанси»", "x": 200, "y": 400, "color": {"background": "#E05555", "border": "#C03535", "highlight": {"background": "#C03535", "border": "#C03535"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>КР_Ф: Курсова робота «Фінанси»</b><br>Семестр: 3 (5)<br>Тип: Підсумкові форми контролю<br><br><b>Потребує:</b><br>← ОК 12: Фінанси<br>", "sem": 3, "dtype": "assessment", "fixed": {"x": true}}, {"id": "КР_Б", "label": "КР_Б\\nКурсова робота «Банківські операції»", "x": 600, "y": 250, "color": {"background": "#E05555", "border": "#C03535", "highlight": {"background": "#C03535", "border": "#C03535"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>КР_Б: Курсова робота «Банківські операції»</b><br>Семестр: 4 (6)<br>Тип: Підсумкові форми контролю<br><br><b>Потребує:</b><br>← ОК 18: Банківські операції<br>", "sem": 4, "dtype": "assessment", "fixed": {"x": true}}, {"id": "КІ", "label": "КІ\\nКваліфікаційний іспит", "x": 600, "y": 350, "color": {"background": "#E05555", "border": "#C03535", "highlight": {"background": "#C03535", "border": "#C03535"}}, "font": {"size": 12, "face": "Arial", "multi": true, "color": "#1a1a1a"}, "shape": "box", "widthConstraint": {"minimum": 180, "maximum": 220}, "title": "<b>КІ: Кваліфікаційний іспит</b><br>Семестр: 4 (6)<br>Тип: Підсумкові форми контролю<br><br><b>Потребує:</b><br>← ОК 28: Виробнича практика<br>", "sem": 4, "dtype": "assessment", "fixed": {"x": true}}];
+const edgesData = [{"from": "ОК 17", "to": "ОК 12", "arrows": "to", "title": "Політекономія → Фінанси: базові економічні поняття", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 17", "to": "ОК 20", "arrows": "to", "title": "Політекономія → Бухоблік: розуміння економічних процесів", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 17", "to": "ОК 21", "arrows": "to", "title": "Політекономія → Статистика: аналіз економічних явищ", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 10", "to": "ОК 21", "arrows": "to", "title": "Вища математика → Статистика: математичний апарат", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 7", "to": "ОК 26", "arrows": "to", "title": "Інформатика → Комп'ютерний практикум: ІТ навички", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 7", "to": "ОК 20", "arrows": "to", "title": "Інформатика → Бухоблік: автоматизація обліку", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 3", "to": "ОК 19", "arrows": "to", "title": "Правознавство → Податкова система: правова база", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 3", "to": "ОК 15", "arrows": "to", "title": "Правознавство → Страхування: правове регулювання", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 13", "arrows": "to", "title": "Фінанси → Бюджетна система: державні фінанси", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 18", "arrows": "to", "title": "Фінанси → Банківські операції: фінансове посередництво", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 15", "arrows": "to", "title": "Фінанси → Страхування: фінансовий захист ризиків", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 19", "arrows": "to", "title": "Фінанси → Податкова система: фіскальна політика", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 23", "arrows": "to", "title": "Фінанси → Фондовий ринок: фінансові інструменти", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "КР_Ф", "arrows": "to", "title": "Фінанси → Курсова робота з фінансів", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 20", "to": "ОК 24", "arrows": "to", "title": "Бухоблік → Бухоблік у банках: спеціалізований облік", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 20", "to": "ОК 14", "arrows": "to", "title": "Бухоблік → Фінансовий аналіз: дані для аналізу", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 20", "to": "ОК 16", "arrows": "to", "title": "Бухоблік → Аудит: перевірка облікових даних", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 21", "to": "ОК 14", "arrows": "to", "title": "Статистика → Фінансовий аналіз: статистичні методи", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 18", "to": "ОК 24", "arrows": "to", "title": "Банківські операції → Бухоблік у банках: банківська специфіка", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 18", "to": "ОК 22", "arrows": "to", "title": "Банківські операції → ІС в ФКУ: автоматизація банківських процесів", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 18", "to": "КР_Б", "arrows": "to", "title": "Банківські операції → Курсова робота з банківських операцій", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 7", "to": "ОК 22", "arrows": "to", "title": "Інформатика → ІС в ФКУ: технічна база", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 25", "arrows": "to", "title": "Фінанси → Практика з фінансів", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 17", "to": "ОК 25", "arrows": "to", "title": "Політекономія → Практика з фінансів", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 18", "to": "ОК 27", "arrows": "to", "title": "Банківські операції → Практика з банківських операцій", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 24", "to": "ОК 27", "arrows": "to", "title": "Бухоблік у банках → Практика з банківських операцій", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 28", "to": "КІ", "arrows": "to", "title": "Виробнича практика → Кваліфікаційний іспит", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ОК 28", "arrows": "to", "title": "Фінанси → Виробнича практика: основа спеціальності", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 18", "to": "ОК 28", "arrows": "to", "title": "Банківські операції → Виробнича практика", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 4", "to": "ОК 5", "arrows": "to", "title": "Іноземна мова → Українська мова (за проф. спрямуванням): мовні компетенції", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 2", "to": "ОК 8", "arrows": "to", "title": "Філософські знання → Психологія ділового спілкування", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 9", "to": "ОК 11", "arrows": "to", "title": "Безпека життєдіяльності → Менеджмент: охорона праці в організації", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}, {"from": "ОК 12", "to": "ВБ", "arrows": "to", "title": "Фінанси → Вибіркові компоненти: спеціалізація", "color": {"color": "#888888", "highlight": "#333333"}, "width": 1.5, "smooth": {"type": "cubicBezier", "forceDirection": "horizontal", "roundness": 0.4}}];
+const allDisciplines = {"ОК 1": {"name": "Історія української державності", "sem": 1, "type": "general"}, "ОК 2": {"name": "Основи філософських знань\n(філософія та релігієзнавство)", "sem": 1, "type": "general"}, "ОК 3": {"name": "Основи правознавства", "sem": 2, "type": "general"}, "ОК 4": {"name": "Іноземна мова\n(за професійним спрямуванням)", "sem": 1, "type": "general"}, "ОК 5": {"name": "Українська мова\n(за професійним спрямуванням)", "sem": 3, "type": "general"}, "ОК 6": {"name": "Фізичне виховання", "sem": 2, "type": "general"}, "ОК 7": {"name": "Інформатика і комп'ютерна\nтехніка та робоче місце фахівця", "sem": 1, "type": "general"}, "ОК 8": {"name": "Психологія і етика\nділового спілкування", "sem": 3, "type": "general"}, "ОК 9": {"name": "Соціально-екологічна безпека\nжиттєдіяльності та охорона праці", "sem": 1, "type": "general"}, "ОК 10": {"name": "Вища математика", "sem": 1, "type": "general"}, "ОК 11": {"name": "Основи менеджменту\nта підприємництва", "sem": 3, "type": "professional"}, "ОК 12": {"name": "Фінанси", "sem": 3, "type": "professional"}, "ОК 13": {"name": "Бюджетна та казначейська\nсистема", "sem": 4, "type": "professional"}, "ОК 14": {"name": "Економічний та фінансовий\nаналіз", "sem": 4, "type": "professional"}, "ОК 15": {"name": "Страхування", "sem": 3, "type": "professional"}, "ОК 16": {"name": "Аудит", "sem": 4, "type": "professional"}, "ОК 17": {"name": "Політична економія", "sem": 1, "type": "professional"}, "ОК 18": {"name": "Банківські операції", "sem": 3, "type": "professional"}, "ОК 19": {"name": "Податкова система", "sem": 3, "type": "professional"}, "ОК 20": {"name": "Бухгалтерський облік", "sem": 2, "type": "professional"}, "ОК 21": {"name": "Статистика", "sem": 2, "type": "professional"}, "ОК 22": {"name": "Інформаційні системи і\nтехнології в ФКУ", "sem": 4, "type": "professional"}, "ОК 23": {"name": "Фондовий ринок та\nбіржова діяльність", "sem": 3, "type": "professional"}, "ОК 24": {"name": "Бухгалтерський облік у\nбанківських установах", "sem": 3, "type": "professional"}, "ОК 25": {"name": "Навчальна практика\n(з фінансів)", "sem": 2, "type": "practice"}, "ОК 26": {"name": "Комп'ютерний практикум", "sem": 2, "type": "practice"}, "ОК 27": {"name": "Навчальна практика\n(з банківських операцій)", "sem": 4, "type": "practice"}, "ОК 28": {"name": "Виробнича практика", "sem": 4, "type": "practice"}, "ВБ": {"name": "Вибіркові освітні\nкомпоненти (3 блоки)", "sem": 4, "type": "elective"}, "КР_Ф": {"name": "Курсова робота\n«Фінанси»", "sem": 3, "type": "assessment"}, "КР_Б": {"name": "Курсова робота\n«Банківські операції»", "sem": 4, "type": "assessment"}, "КІ": {"name": "Кваліфікаційний іспит", "sem": 4, "type": "assessment"}};
+const allDependencies = [["ОК 17", "ОК 12", "Політекономія → Фінанси: базові економічні поняття"], ["ОК 17", "ОК 20", "Політекономія → Бухоблік: розуміння економічних процесів"], ["ОК 17", "ОК 21", "Політекономія → Статистика: аналіз економічних явищ"], ["ОК 10", "ОК 21", "Вища математика → Статистика: математичний апарат"], ["ОК 7", "ОК 26", "Інформатика → Комп'ютерний практикум: ІТ навички"], ["ОК 7", "ОК 20", "Інформатика → Бухоблік: автоматизація обліку"], ["ОК 3", "ОК 19", "Правознавство → Податкова система: правова база"], ["ОК 3", "ОК 15", "Правознавство → Страхування: правове регулювання"], ["ОК 12", "ОК 13", "Фінанси → Бюджетна система: державні фінанси"], ["ОК 12", "ОК 18", "Фінанси → Банківські операції: фінансове посередництво"], ["ОК 12", "ОК 15", "Фінанси → Страхування: фінансовий захист ризиків"], ["ОК 12", "ОК 19", "Фінанси → Податкова система: фіскальна політика"], ["ОК 12", "ОК 23", "Фінанси → Фондовий ринок: фінансові інструменти"], ["ОК 12", "КР_Ф", "Фінанси → Курсова робота з фінансів"], ["ОК 20", "ОК 24", "Бухоблік → Бухоблік у банках: спеціалізований облік"], ["ОК 20", "ОК 14", "Бухоблік → Фінансовий аналіз: дані для аналізу"], ["ОК 20", "ОК 16", "Бухоблік → Аудит: перевірка облікових даних"], ["ОК 21", "ОК 14", "Статистика → Фінансовий аналіз: статистичні методи"], ["ОК 18", "ОК 24", "Банківські операції → Бухоблік у банках: банківська специфіка"], ["ОК 18", "ОК 22", "Банківські операції → ІС в ФКУ: автоматизація банківських процесів"], ["ОК 18", "КР_Б", "Банківські операції → Курсова робота з банківських операцій"], ["ОК 7", "ОК 22", "Інформатика → ІС в ФКУ: технічна база"], ["ОК 12", "ОК 25", "Фінанси → Практика з фінансів"], ["ОК 17", "ОК 25", "Політекономія → Практика з фінансів"], ["ОК 18", "ОК 27", "Банківські операції → Практика з банківських операцій"], ["ОК 24", "ОК 27", "Бухоблік у банках → Практика з банківських операцій"], ["ОК 28", "КІ", "Виробнича практика → Кваліфікаційний іспит"], ["ОК 12", "ОК 28", "Фінанси → Виробнича практика: основа спеціальності"], ["ОК 18", "ОК 28", "Банківські операції → Виробнича практика"], ["ОК 4", "ОК 5", "Іноземна мова → Українська мова (за проф. спрямуванням): мовні компетенції"], ["ОК 2", "ОК 8", "Філософські знання → Психологія ділового спілкування"], ["ОК 9", "ОК 11", "Безпека життєдіяльності → Менеджмент: охорона праці в організації"], ["ОК 12", "ВБ", "Фінанси → Вибіркові компоненти: спеціалізація"]];
+
+const nodes = new vis.DataSet(nodesData);
+const edges = new vis.DataSet(edgesData);
+
+const container = document.getElementById('network');
+const data_vis = { nodes: nodes, edges: edges };
+const options = {
+  physics: {
+    enabled: true,
+    hierarchicalRepulsion: { nodeDistance: 140, springLength: 200 },
+    stabilization: { iterations: 300 }
+  },
+  layout: {
+    hierarchical: {
+      enabled: false
+    }
+  },
+  interaction: {
+    hover: true,
+    tooltipDelay: 200,
+    zoomView: true,
+    dragView: true,
+    navigationButtons: true,
+    keyboard: true
+  },
+  nodes: {
+    borderWidth: 2,
+    shadow: { enabled: true, color: 'rgba(0,0,0,0.15)', size: 6, x: 2, y: 2 },
+    margin: { top: 8, bottom: 8, left: 10, right: 10 }
+  },
+  edges: {
+    shadow: false
+  }
+};
+
+const network = new vis.Network(container, data_vis, options);
+
+// After stabilization, fix all positions
+network.once('stabilizationIterationsDone', function() {
+  network.setOptions({ physics: false });
+});
+
+function fitAll() {
+  network.fit({ animation: true });
+}
+
+function resetHighlight() {
+  // Reset all nodes to original opacity
+  const updates = nodesData.map(n => ({ id: n.id, opacity: 1.0 }));
+  nodes.update(updates);
+  const edgeUpdates = edgesData.map(e => ({ 
+    id: e.id, 
+    color: { color: '#888888' }, 
+    width: 1.5 
+  }));
+  edges.update(edgeUpdates);
+  document.getElementById('info-panel').innerHTML = '<h4>ℹ️ Інформація</h4><p style="color:#666;">Натисніть на дисципліну для перегляду деталей.</p>';
+  document.getElementById('semFilter').value = 'all';
+  document.getElementById('typeFilter').value = 'all';
+}
+
+network.on('click', function(params) {
+  if (params.nodes.length > 0) {
+    const nodeId = params.nodes[0];
+    highlightNode(nodeId);
+  }
+});
+
+function highlightNode(nodeId) {
+  const d = allDisciplines[nodeId];
+  if (!d) return;
+  const name = d.name.replace(/\n/g, ' ');
+  
+  // Find connected
+  const outgoing = allDependencies.filter(dep => dep[0] === nodeId);
+  const incoming = allDependencies.filter(dep => dep[1] === nodeId);
+  const connectedIds = new Set([nodeId]);
+  outgoing.forEach(dep => connectedIds.add(dep[1]));
+  incoming.forEach(dep => connectedIds.add(dep[0]));
+  
+  // Dim unconnected nodes
+  const updates = nodesData.map(n => ({
+    id: n.id,
+    opacity: connectedIds.has(n.id) ? 1.0 : 0.15
+  }));
+  nodes.update(updates);
+  
+  // Highlight connected edges
+  const allEdges = edges.get();
+  allEdges.forEach(e => {
+    const isOut = outgoing.some(dep => dep[0] === e.from && dep[1] === e.to);
+    const isIn = incoming.some(dep => dep[0] === e.from && dep[1] === e.to);
+    if (isOut) {
+      edges.update({ id: e.id, color: { color: '#E05555' }, width: 3 });
+    } else if (isIn) {
+      edges.update({ id: e.id, color: { color: '#5B9BD5' }, width: 3 });
+    } else {
+      edges.update({ id: e.id, color: { color: '#ddd' }, width: 0.5 });
+    }
+  });
+  
+  // Update info panel
+  let html = `<h4>📘 ${nodeId}: ${name}</h4>`;
+  html += `<p><b>Семестр:</b> ${d.sem} (${d.sem+2})</p>`;
+  
+  if (outgoing.length > 0) {
+    html += `<p style="margin-top:8px;"><b style="color:#E05555;">→ Є передумовою для (${outgoing.length}):</b></p>`;
+    outgoing.forEach(dep => {
+      const dn = allDisciplines[dep[1]]?.name?.replace(/\n/g, ' ') || dep[1];
+      html += `<div class="dep-item">→ <b>${dep[1]}</b>: ${dn}<br><small style="color:#888;">${dep[2]}</small></div>`;
+    });
+  }
+  if (incoming.length > 0) {
+    html += `<p style="margin-top:8px;"><b style="color:#5B9BD5;">← Потребує (${incoming.length}):</b></p>`;
+    incoming.forEach(dep => {
+      const dn = allDisciplines[dep[0]]?.name?.replace(/\n/g, ' ') || dep[0];
+      html += `<div class="dep-item">← <b>${dep[0]}</b>: ${dn}<br><small style="color:#888;">${dep[2]}</small></div>`;
+    });
+  }
+  if (outgoing.length === 0 && incoming.length === 0) {
+    html += `<p style="color:#999; margin-top:8px;">Немає прямих залежностей</p>`;
+  }
+  
+  document.getElementById('info-panel').innerHTML = html;
+}
+
+function filterBySemester() {
+  const val = document.getElementById('semFilter').value;
+  document.getElementById('typeFilter').value = 'all';
+  if (val === 'all') {
+    resetHighlight();
+    return;
+  }
+  const sem = parseInt(val);
+  const updates = nodesData.map(n => ({ id: n.id, opacity: n.sem === sem ? 1.0 : 0.15 }));
+  nodes.update(updates);
+}
+
+function filterByType() {
+  const val = document.getElementById('typeFilter').value;
+  document.getElementById('semFilter').value = 'all';
+  if (val === 'all') {
+    resetHighlight();
+    return;
+  }
+  const updates = nodesData.map(n => ({ id: n.id, opacity: n.dtype === val ? 1.0 : 0.15 }));
+  nodes.update(updates);
+}
+
+// Initial fit
+setTimeout(() => network.fit(), 1000);
+</script>
+</body>
+</html>
